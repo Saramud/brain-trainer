@@ -2,3 +2,5 @@
 
 .check input{width:20px;height:20px} .card form label,.card>label{display:block;font-weight:600}.card a[target]{text-decoration:underline}.card .field{margin-top:5px}.card p+button{margin-top:10px}.card .history p{margin:6px 0}.chart>div{min-height:2px}.card button{touch-action:manipulation}
 .ai-panel{margin-top:18px;border-top:1px solid var(--border);padding-top:14px}.ai-panel summary{cursor:pointer;font-weight:650;color:var(--accent);font-size:14px}.ai-panel label{display:block;font-size:14px;margin-top:10px}.ai-panel .note{overflow-wrap:anywhere}button:disabled{opacity:.5;cursor:not-allowed}
+
+.hero label{font-size:14px;color:#dbe3fb}.hero .field{color:#19243b}.daily-plan{margin:12px 0 20px;padding-left:24px}.daily-plan li{margin:5px 0;color:#f0f3ff}
