@@ -4,3 +4,5 @@
 .ai-panel{margin-top:18px;border-top:1px solid var(--border);padding-top:14px}.ai-panel summary{cursor:pointer;font-weight:650;color:var(--accent);font-size:14px}.ai-panel label{display:block;font-size:14px;margin-top:10px}.ai-panel .note{overflow-wrap:anywhere}button:disabled{opacity:.5;cursor:not-allowed}
 
 .hero label{font-size:14px;color:#dbe3fb}.hero .field{color:#19243b}.daily-plan{margin:12px 0 20px;padding-left:24px}.daily-plan li{margin:5px 0;color:#f0f3ff}
+
+nav{grid-template-columns:repeat(5,minmax(0,1fr))}.study-group{border-top:1px solid var(--border);padding:12px 0}.study-group summary{cursor:pointer;font-weight:650}.study-group summary small{font-weight:400;white-space:nowrap}.study-topic{display:grid;grid-template-columns:20px 1fr 14px;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;padding:14px 0}.study-topic small{display:block;font-size:12px;margin-top:4px}.study-question{font-size:18px;margin:12px 0 22px}.hero progress{width:100%;height:12px;accent-color:#b7c6ff;margin:12px 0}
