@@ -1,5 +1,5 @@
-const CACHE='brain-trainer-v4';
-const ASSETS=['./','./index.html','./style.css','./app.js','./training.mjs','./roadmap.mjs','./ai.mjs','./pwa.mjs','./ai-worker.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='brain-trainer-v5';
+const ASSETS=['./','./index.html','./style.css','./app.js','./training.mjs','./roadmap.mjs','./coding.mjs','./coding-core.mjs','./coding-worker.js','./ai.mjs','./pwa.mjs','./ai-worker.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const URLs=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 // Let active clients finish before switching all app assets to a new version.

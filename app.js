@@ -1,3 +1,4 @@
+import { TASKS, LABS } from './coding.mjs'
 import { ROADMAP, TOPICS, gradeTopic } from './roadmap.mjs'
 import { buildPlan, makeMeeting } from './training.mjs'
 import { MODELS, supported as aiSupported, generateTasks, makeScenario } from './ai.mjs'
@@ -6,7 +7,7 @@ const $ = id => document.getElementById(id)
 const app = $('app')
 const KEY = 'brain-trainer-v1'
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-const fresh = () => ({version:1, checkins:{}, attempts:[], cards:[], levels:{memory:1, speech:1}, study:{}})
+const fresh = () => ({version:1, checkins:{}, attempts:[], cards:[], levels:{memory:1, speech:1}, study:{}, coding:{}})
 let data = fresh(), storageError = false
 try { const raw = localStorage.getItem(KEY); if(raw) data = {...fresh(), ...JSON.parse(raw)} } catch { storageError = true }
 const save = () => { try {localStorage.setItem(KEY,JSON.stringify(data));storageError=false} catch {storageError=true;alert('Не удалось сохранить данные. Экспортируй их в настройках.')} }
@@ -57,7 +58,8 @@ function study(){
  const done=TOPICS.filter(t=>state(t).status==='recalled').length;
  const dueTopics=TOPICS.filter(t=>state(t).due>0&&state(t).due<=Date.now());
  const important=TOPICS.filter(t=>t.priority&&state(t).status!=='recalled');
- show(`<h1>Fullstack</h1><p class="lead">Roadmap для перехода от frontend к backend. Твой список NestJS и БД сохранён; Node.js, HTTP и production — дополнения.</p><section class="card hero"><h2>${done} из ${TOPICS.length} тем</h2><p class="muted">Воспроизведены по собственной оценке · не экзамен</p><progress max="${TOPICS.length}" value="${done}" aria-label="Прогресс обучения"></progress><p class="muted">К повторению: ${dueTopics.length} · важных ещё не освоено: ${important.length}</p><button class="primary" id="studyNext" ${dueTopics.length||important.length||done<TOPICS.length?'':'disabled'}>${dueTopics.length?'Повторить тему':'Начать следующую тему'}</button></section><section class="card"><label for="studyFilter">Показать</label><select class="field" id="studyFilter"><option value="all">Все темы</option><option value="priority">Важные ❗</option><option value="due">К повторению</option><option value="unfinished">Ещё не освоены</option></select><div id="studyList"></div></section><p class="note">Вопросы — ориентиры для собеседований, не статистика частоты. Ответы и статьи пока не добавлены. Интервалы повторения — авторская настройка на основе принципа распределённой практики.</p>`);
+ show(`<h1>Fullstack</h1><p class="lead">Roadmap для перехода от frontend к backend. Твой список NestJS и БД сохранён; Node.js, HTTP и production — дополнения.</p><section class="card hero"><h2>${done} из ${TOPICS.length} тем</h2><p class="muted">Воспроизведены по собственной оценке · не экзамен</p><progress max="${TOPICS.length}" value="${done}" aria-label="Прогресс обучения"></progress><p class="muted">К повторению: ${dueTopics.length} · важных ещё не освоено: ${important.length}</p><button class="primary" id="studyNext" ${dueTopics.length||important.length||done<TOPICS.length?'':'disabled'}>${dueTopics.length?'Повторить тему':'Начать следующую тему'}</button></section><section class="card"><h2>Практика кода</h2><p class="lead">${TASKS.filter(t=>codingState(t.id).passed).length}/${TASKS.length} задач с тестами · ${LABS.filter(t=>codingState(t.id).done).length}/${LABS.length} лабораторных</p><button class="primary" id="codingOpen">Открыть практику</button></section><section class="card"><label for="studyFilter">Показать</label><select class="field" id="studyFilter"><option value="all">Все темы</option><option value="priority">Важные ❗</option><option value="due">К повторению</option><option value="unfinished">Ещё не освоены</option></select><div id="studyList"></div></section><p class="note">Вопросы — ориентиры для собеседований, не статистика частоты. Ответы и статьи пока не добавлены. Интервалы повторения — авторская настройка на основе принципа распределённой практики.</p>`);
+ click('codingOpen',codingList);
  function render(filter){
   const visible=TOPICS.filter(t=>filter==='priority'?t.priority:filter==='due'?dueTopics.includes(t):filter==='unfinished'?state(t).status!=='recalled':true);
   $('studyList').innerHTML=ROADMAP.map(([group,title])=>{const rows=visible.filter(t=>t.group===group);if(!rows.length)return '';const all=TOPICS.filter(t=>t.group===group),count=all.filter(t=>state(t).status==='recalled').length;return `<details class="study-group" ${filter!=='all'?'open':''}><summary>${esc(title)} <small>${count}/${all.length}</small></summary>${rows.map(t=>`<button class="study-topic" data-topic="${esc(t.id)}"><span aria-hidden="true">${state(t).status==='recalled'?'✓':state(t).status==='learning'?'◐':'○'}</span><span>${t.priority?'❗ ':''}${esc(t.title)}<small>${state(t).due?state(t).due<=Date.now()?'К повторению':'Повтор: '+new Date(state(t).due).toLocaleDateString('ru-RU'):'Не начато'}</small></span><span aria-hidden="true">›</span></button>`).join('')}</details>`}).join('')||'<p class="note">Нет тем для этого фильтра.</p>';
@@ -69,11 +71,64 @@ function study(){
 function openStudy(t){
  if(!t)return;
  const before=data.study?.[t.id]||{};
- show(`<section class="card"><p class="eyebrow">${esc(t.section)}</p><h1>${t.priority?'❗ ':''}${esc(t.title)}</h1><p class="lead">Вспомни ответ без подсказок, объясни своими словами или запиши его. Затем оцени, удалось ли ответить самостоятельно.</p><h2>Вопрос для самопроверки</h2><p class="study-question">${esc(t.question)}</p><label for="studyAnswer">Твой ответ (необязательно, только локально)</label><textarea class="field" id="studyAnswer" rows="5" maxlength="3000"></textarea><button class="primary" id="studyRemember">Могу объяснить самостоятельно</button><button class="secondary" id="studyAgain" style="margin-top:8px">Нужно изучить / повторить</button><button class="secondary" id="studyBack" style="margin-top:8px">Вернуться к списку</button><p class="note">Оценка субъективная. Приложение пока не проверяет техническую правильность ответа.</p></section>`);
+ show(`<section class="card"><p class="eyebrow">${esc(t.section)}</p><h1>${t.priority?'❗ ':''}${esc(t.title)}</h1><p class="lead">Вспомни ответ без подсказок, объясни своими словами или запиши его. Затем оцени, удалось ли ответить самостоятельно.</p><h2>Вопрос для самопроверки</h2><p class="study-question">${esc(t.question)}</p><label for="studyAnswer">Твой ответ (необязательно, только локально)</label><textarea class="field" id="studyAnswer" rows="5" maxlength="3000"></textarea><button class="primary" id="studyRemember">Могу объяснить самостоятельно</button><button class="secondary" id="studyAgain" style="margin-top:8px">Нужно изучить / повторить</button>${TASKS.some(x=>x.topic===t.id)||LABS.some(x=>x.topic===t.id)?'<button class="secondary" id="topicPractice" style="margin-top:8px">Практика по теме</button>':''}<button class="secondary" id="studyBack" style="margin-top:8px">Вернуться к списку</button><p class="note">Оценка субъективная. Приложение пока не проверяет техническую правильность ответа.</p></section>`);
  function grade(ok){const answer=$('studyAnswer').value.trim();if(!data.study||typeof data.study!=='object')data.study={};data.study[t.id]={...gradeTopic(before,ok),answer:answer||before.answer||''};save();study()}
- click('studyRemember',()=>grade(true));click('studyAgain',()=>grade(false));click('studyBack',study);
+ click('studyRemember',()=>grade(true));click('studyAgain',()=>grade(false));click('studyBack',study);if($('topicPractice'))click('topicPractice',()=>{const task=TASKS.find(x=>x.topic===t.id);if(task)openCode(task);else openLab(LABS.find(x=>x.topic===t.id))});
 }
-const pages={home,practice,study,progress,settings};let routeName='home';function route(){aiRequest++;meetingToken++;active=false;clear();queue=[];session=null;const name=location.hash.slice(1);routeName=pages[name]?name:'home';document.querySelectorAll('[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===routeName));$('date').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'});pages[routeName]()}
+let codeWorker=null,codeTimer=null;
+function codingState(id){return data.coding?.[id]||{}}
+function updateCoding(id,patch){if(!data.coding||typeof data.coding!=='object'||Array.isArray(data.coding))data.coding={};data.coding[id]={...codingState(id),...patch};save()}
+function stopCoding(){if(codeWorker){codeWorker.terminate();codeWorker=null}clearTimeout(codeTimer);codeTimer=null}
+function codingList(){
+ stopCoding();
+ const passed=TASKS.filter(t=>codingState(t.id).passed).length,done=LABS.filter(t=>codingState(t.id).done).length;
+ show(`<h1>Практика кода</h1><p class="lead">Пиши код самостоятельно. Короткие задачи на телефоне; полноценный backend-проект — в VS Code.</p><section class="card"><h2>В браузере · ${passed}/${TASKS.length}</h2><p class="note">JavaScript работает без загрузки библиотек. TypeScript и SQL требуют первого онлайн-запуска. Проверка TypeScript здесь — исполнение после транспиляции, не полноценная проверка типов.</p>${TASKS.map(t=>`<button class="study-topic" data-code="${t.id}"><span>${codingState(t.id).passed?'✓':'○'}</span><span>${esc(t.title)}<small>${t.lang.toUpperCase()} · ${codingState(t.id).attempts||0} попыток</small></span><span>›</span></button>`).join('')}</section><section class="card"><h2>Backend в VS Code · ${done}/${LABS.length}</h2><p class="note">Реальный Node.js, NestJS и PostgreSQL. Выполняй на компьютере; отмечай готовность после собственных тестов.</p>${LABS.map(t=>`<button class="study-topic" data-lab="${t.id}"><span>${codingState(t.id).done?'✓':'○'}</span><span>${esc(t.title)}<small>Локальный проект</small></span><span>›</span></button>`).join('')}</section><button class="secondary" id="codeBack">К roadmap</button>`);
+ document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>openCode(TASKS.find(t=>t.id===b.dataset.code)));
+ document.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>openLab(LABS.find(t=>t.id===b.dataset.lab)));
+ click('codeBack',study)
+}
+function openCode(t){
+ if(!t)return;stopCoding();
+ const previous=codingState(t.id);
+ show(`<section class="card"><p class="eyebrow">${esc(t.lang.toUpperCase())} · практика</p><h1>${esc(t.title)}</h1><p class="lead">${esc(t.prompt)}</p>${t.lang==='sql'?'<details><summary>Схема учебной базы</summary><pre>users(id int, name text, active boolean)\norders(id int, user_id int, amount int)</pre><p class="note">Два независимых набора данных, база создаётся заново. Порядок строк и имена столбцов учитываются.</p></details>':''}<label for="codeEditor">Твой код</label><textarea id="codeEditor" class="field code-editor" rows="13" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off">${esc(typeof previous.draft==='string'?previous.draft:t.starter)}</textarea><div class="actions"><button class="primary" id="runCode">Запустить тесты</button><button class="secondary" id="cancelCode" disabled>Стоп</button></div><div class="actions"><button class="secondary" id="saveCode">Сохранить черновик</button><button class="secondary" id="resetCode">Сбросить</button></div><div id="codeOutput" role="status" aria-live="polite"></div><p class="note">Пиши только собственный код, не вставляй непроверенные скрипты и секреты. Web Worker ограничивает время выполнения, но не является защищённой песочницей для чужого кода. ${t.lang==='ts'?'Компилятор загружается с CDN; ошибки типов полностью не проверяются. ':t.lang==='sql'?'PGlite загружается с CDN; база временная. ':''}Тесты проверяют примеры, а не качество архитектуры.</p><button class="secondary" id="codeBack">К списку практики</button></section>`);
+ const editor=$('codeEditor'), run=$('runCode'), cancel=$('cancelCode'), output=$('codeOutput');
+ const persist=()=>updateCoding(t.id,{draft:editor.value});
+ click('saveCode',()=>{persist();output.textContent='Черновик сохранён.'});
+ click('resetCode',()=>{if(!codeWorker&&confirm('Вернуть исходный шаблон?')){editor.value=t.starter;persist();output.textContent='Шаблон восстановлен.'}});
+ click('codeBack',()=>{persist();codingList()});
+ click('cancelCode',()=>finish('Выполнение остановлено.'));
+ function finish(message){stopCoding();run.disabled=false;cancel.disabled=true;editor.readOnly=false;if(message)output.textContent=message}
+ function arm(ms){clearTimeout(codeTimer);codeTimer=setTimeout(()=>finish('Превышен лимит времени. Проверь цикл, асинхронность или подключение к CDN.'),ms)}
+ click('runCode',()=>{
+  stopCoding();persist();run.disabled=true;cancel.disabled=false;editor.readOnly=true;output.textContent='Подготовка…';
+  try{
+   const worker=new Worker(new URL('./coding-worker.js',location.href));codeWorker=worker;
+   arm(t.lang==='js'?8000:90000);
+   worker.onmessage=e=>{
+    if(codeWorker!==worker)return;
+    const msg=e.data;
+    if(msg.status==='progress'){output.textContent=String(msg.message);return}
+    if(msg.status==='executing'){arm(5000);output.textContent='Выполняю тесты…';return}
+    if(msg.status==='error'){finish(String(msg.message));return}
+    if(msg.status!=='done'||!Array.isArray(msg.rows))return;
+    const rows=msg.rows,passed=rows.filter(x=>x.ok===true).length,all=rows.length>0&&passed===rows.length;
+    const old=codingState(t.id);
+    updateCoding(t.id,{draft:editor.value,passed:!!old.passed||all,lastPassed:all,attempts:(Number(old.attempts)||0)+1,at:new Date().toISOString()});
+    finish();
+    output.innerHTML=`<h2>${passed}/${rows.length} тестов</h2>${rows.map(r=>`<div class="history"><strong>${r.ok?'✓':'×'} ${esc(r.label)}</strong>${r.error?`<pre>${esc(r.error)}</pre>`:`<pre>Ожидалось: ${esc(r.expected)}\nПолучено: ${esc(r.actual)}</pre>`}</div>`).join('')}<p class="note">${all?'Все примеры пройдены. Попробуй объяснить решение без подсказок.':'Исправь код и запусти повторно.'}</p>`;
+   };
+   worker.onerror=()=>{if(codeWorker===worker)finish('Не удалось запустить среду выполнения. Проверь браузер и интернет.')};
+   worker.postMessage({taskId:t.id,code:editor.value,language:t.lang});
+  }catch(e){finish(String(e.message||e))}
+ })
+}
+function openLab(t){
+ if(!t)return;stopCoding();const old=codingState(t.id),checked=Array.isArray(old.checked)?old.checked:[];
+ show(`<section class="card"><p class="eyebrow">VS Code · реальный backend</p><h1>${esc(t.title)}</h1><p class="lead">Выполни на компьютере, запусти тесты. Отмечай каждый критерий только после проверки.</p><form id="labForm">${t.steps.map((step,i)=>`<label class="lab-check"><input type="checkbox" name="step" value="${i}" ${checked.includes(i)?'checked':''}><span>${esc(step)}</span></label>`).join('')}<label for="labNote">Ссылка на свой репозиторий или заметки (необязательно)</label><textarea id="labNote" class="field" rows="3" maxlength="3000">${esc(old.note||'')}</textarea><button class="primary" type="submit">Сохранить прогресс</button></form><p class="note">Статус — самооценка, приложение не запускает твой сервер и не проверяет GitHub-репозиторий.</p><a href="${esc(t.docs)}" target="_blank" rel="noopener noreferrer">Официальная документация ↗</a><button class="secondary" id="labBack" style="margin-top:16px">К списку практики</button></section>`);
+ $('labForm').onsubmit=e=>{e.preventDefault();const checks=[...new FormData(e.target).getAll('step')].map(Number);updateCoding(t.id,{checked:checks,done:checks.length===t.steps.length,note:$('labNote').value,at:new Date().toISOString()});codingList()};
+ click('labBack',codingList)
+}
+const pages={home,practice,study,progress,settings};let routeName='home';function route(){stopCoding();aiRequest++;meetingToken++;active=false;clear();queue=[];session=null;const name=location.hash.slice(1);routeName=pages[name]?name:'home';document.querySelectorAll('[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===routeName));$('date').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'});pages[routeName]()}
 document.querySelectorAll('[data-nav], .brand').forEach(a=>a.addEventListener('click',e=>{if(active&&!confirm('Прервать текущее упражнение? Незавершённый результат не сохранится.')){e.preventDefault();return}if(location.hash===a.hash){e.preventDefault();route()}}));window.addEventListener('hashchange',route);route();registerOffline()
 
 function meeting(){
